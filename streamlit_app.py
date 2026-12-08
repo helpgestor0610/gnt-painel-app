@@ -148,7 +148,7 @@ def painel_principal():
 
     # Tabela Detalhada
     st.subheader("Histórico Detalhado de Operações")
-    tabela_exibicao = df_filtrado[["Data", "Hora", "Ativo", "Direcao", "Preco_Entrada", "Preco_Saida", "Var_Decimal", "Resultado_Simulado", "Resultado_Tipo"]].copy()
+    tabela_exibicao = df_filtrado[["Data", "Hora", "Ativo", "Direcao", "Preco_entrada", "Preco_saida", "Var_Decimal", "Resultado_Simulado", "Resultado_Tipo"]].copy()
     tabela_exibicao["Var_Decimal"] = tabela_exibicao["Var_Decimal"].map(lambda x: f"{x*100:+.2f}%")
     tabela_exibicao["Resultado_Simulado"] = tabela_exibicao["Resultado_Simulado"].map(lambda x: f"R$ {x:,.2f}")
     tabela_exibicao.columns = ["Data", "Hora", "Ativo", "Direção", "Entrada", "Saída", "Variação %", f"Resultado ({lote_simulado} un.)", "Status"]

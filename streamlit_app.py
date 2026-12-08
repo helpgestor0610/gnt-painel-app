@@ -64,20 +64,20 @@ def painel_principal():
         return
 
     # Limpeza numérica (trata vírgula decimal do formato brasileiro)
-    for col in ["Qtd", "Preco_Entrada", "Preco_Saida"]:
+    for col in ["Qtd", "Preco_entrada", "Preco_saida"]:
         df[col] = df[col].astype(str).str.replace("R$", "", regex=False).str.replace(".", "", regex=False).str.replace(",", ".", regex=False).str.strip()
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
     df["Var_Decimal"] = df.apply(
-        lambda r: (r["Preco_Entrada"] - r["Preco_Saida"]) / r["Preco_Entrada"]
+        lambda r: (r["Preco_entrada"] - r["Preco_saida"]) / r["Preco_Entrada"]
         if str(r["Direcao"]).strip().lower() == "venda"
-        else (r["Preco_Saida"] - r["Preco_Entrada"]) / r["Preco_Entrada"],
+        else (r["Preco_saida"] - r["Preco_entrada"]) / r["Preco_entrada"],
         axis=1
     )
     df["Resultado_R$"] = df.apply(
-        lambda r: (r["Preco_Entrada"] - r["Preco_Saida"]) * r["Qtd"]
+        lambda r: (r["Preco_entrada"] - r["Preco_saida"]) * r["Qtd"]
         if str(r["Direcao"]).strip().lower() == "venda"
-        else (r["Preco_Saida"] - r["Preco_Entrada"]) * r["Qtd"],
+        else (r["Preco_saida"] - r["Preco_entrada"]) * r["Qtd"],
         axis=1
     )
     df["Resultado_Tipo"] = df["Resultado_R$"].apply(lambda x: "Gain" if x > 0 else ("Loss" if x < 0 else "Zero"))
@@ -99,9 +99,9 @@ def painel_principal():
 
     df_filtrado = df[df["Direcao"].isin(direcao_filtro)].copy()
     df_filtrado["Resultado_Simulado"] = df_filtrado.apply(
-        lambda r: (r["Preco_Entrada"] - r["Preco_Saida"]) * lote_simulado
+        lambda r: (r["Preco_entrada"] - r["Preco_saida"]) * lote_simulado
         if str(r["Direcao"]).strip().lower() == "venda"
-        else (r["Preco_Saida"] - r["Preco_Entrada"]) * lote_simulado,
+        else (r["Preco_saida"] - r["Preco_entrada"]) * lote_simulado,
         axis=1
     )
 

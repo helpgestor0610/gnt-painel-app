@@ -20,6 +20,15 @@ def carregar_dados(aba: str) -> pd.DataFrame:
     return pd.read_csv(url)
 
 
+def formatar_brl(valor) -> str:
+    try:
+        num = float(valor)
+        return f"R$ {num:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    except (ValueError, TypeError):
+        texto = str(valor).strip()
+        return texto if texto else "R$ --"
+
+
 def renderizar_card_sinal(desbloqueado: bool = False):
     try:
         df_sinal = carregar_dados("Sinal_Do_Dia").dropna(subset=["Ticker"])
@@ -42,8 +51,8 @@ def renderizar_card_sinal(desbloqueado: bool = False):
 
     if desbloqueado:
         ticker_exibido = str(sinal.get("Ticker", "")).strip()
-        fechamento_exibido = f"R$ {sinal.get('Fechamento', '')}"
-        alvo_exibido = f"R$ {sinal.get('Alvo_D1', '')}"
+        fechamento_exibido = formatar_brl(sinal.get("Fechamento", ""))
+        alvo_exibido = formatar_brl(sinal.get("Alvo_D1", ""))
         badge_status = "🔓 DESBLOQUEADO"
         cor_borda = "#00C853"
         estilo_blur = ""
@@ -108,94 +117,9 @@ def renderizar_card_sinal(desbloqueado: bool = False):
     )
 
 
-def tela_publica():
-    st.markdown("## 📊 GNT — Inteligência Estatística B3")
-    st.caption("Estudos quantitativos diários de fechamento para abertura (D+1)")
-
-    st.subheader("🎯 Sinal Destaque do Dia (Amostra Gratuita)")
-    renderizar_card_sinal(desbloqueado=False)
-
-    col_cadastro, col_login = st.columns(2, gap="large")
-
-    with col_cadastro:
-        st.markdown("### 🔓 Desbloquear Ativo do Dia")
-        st.caption("Preencha seus dados para liberar o acesso gratuito pelo Telegram.")
-
-        nome = st.text_input("Seu nome", placeholder="Ex.: João Silva")
-        email_lead = st.text_input("Seu melhor e-mail", placeholder="joao@email.com")
-        whatsapp = st.text_input("WhatsApp com DDD", placeholder="(11) 99999-9999")
-
-        if nome.strip() and email_lead.strip() and whatsapp.strip():
-            mensagem = (
-                f"Olá! Quero desbloquear o Sinal do Dia no painel GNT.\n\n"
-                f"• Nome: {nome.strip()}\n"
-                f"• E-mail: {email_lead.strip()}\n"
-                f"• WhatsApp: {whatsapp.strip()}"
-            )
-            texto_codificado = urllib.parse.quote(mensagem)
-            link_telegram = f"https://t.me/{TELEGRAM_USER}?text={texto_codificado}"
-
-            st.link_button(
-                "📲 Solicitar Acesso no Telegram",
-                url=link_telegram,
-                type="primary",
-                use_container_width=True,
-            )
-        else:
-            st.button(
-                "📲 Preencha os 3 campos acima para liberar o botão",
-                disabled=True,
-                use_container_width=True,
-            )
-
-    with col_login:
-        st.markdown("### 🔐 Já tenho cadastro")
-        st.caption("Entre com seu e-mail e senha liberados para ver o ativo e o painel.")
-
-        with st.form("form_login"):
-            email = st.text_input("E-mail cadastrado").strip().lower()
-            senha = st.text_input("Senha", type="password").strip()
-            entrar = st.form_submit_button("Entrar e Desbloquear", use_container_width=True)
-
-            if entrar:
-                try:
-                    df_users = carregar_dados("Assinantes")
-                    df_users["Email"] = df_users["Email"].astype(str).str.strip().str.lower()
-                    df_users["Senha"] = df_users["Senha"].astype(str).str.strip()
-                    df_users["Status"] = df_users["Status"].astype(str).str.strip().str.upper()
-
-                    usuario = df_users[
-                        (df_users["Email"] == email)
-                        & (df_users["Senha"] == senha)
-                        & (df_users["Status"] == "ATIVO")
-                    ]
-
-                    if not usuario.empty:
-                        st.session_state["autenticado"] = True
-                        st.session_state["usuario_email"] = email
-                        st.rerun()
-                    else:
-                        st.error("E-mail/senha inválidos ou acesso ainda não ativado.")
-                except Exception as e:
-                    st.error(f"Erro ao validar acesso: {e}")
-
-
-def painel_principal():
-    col_topo1, col_topo2 = st.columns([8, 1])
-    with col_topo1:
-        st.title("📊 GNT — Track Record & Inteligência B3")
-        st.caption(f"Logado como: {st.session_state.get('usuario_email', '')} • Atualização automática")
-    with col_topo2:
-        if st.button("Sair"):
-            st.session_state["autenticado"] = False
-            st.rerun()
-
-    st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
-    renderizar_card_sinal(desbloqueado=True)
-
-    # Convite para o plano VIP / lista completa após o desbloqueio do sinal do dia
+def renderizar_banner_vip(usuario_email: str):
     msg_vip = (
-        f"Olá! Já acessei o painel GNT ({st.session_state.get('usuario_email', '')}) "
+        f"Olá! Já acessei o painel GNT ({usuario_email}) "
         f"e quero saber como desbloquear a lista COMPLETA dos ativos no plano VIP."
     )
     link_vip = f"https://t.me/{TELEGRAM_USER}?text={urllib.parse.quote(msg_vip)}"
@@ -228,8 +152,58 @@ def painel_principal():
         use_container_width=True,
     )
 
-    st.divider()
 
+def renderizar_aba_vip():
+    st.subheader("🎓 Área VIP — Conteúdos & Metodologia")
+
+    st.warning(
+        "⚠️ **AVISO IMPORTANTE — CONTEÚDO EXCLUSIVAMENTE EDUCACIONAL:** "
+        "Todo o material, exemplos de execução, estudos estatísticos e simulações apresentados nesta aba "
+        "têm caráter **estritamente educacional e informativo**. Nada aqui constitui recomendação de "
+        "investimento, análise personalizada, call de compra/venda ou promessa de resultado futuro. "
+        "Cada participante é responsável por suas próprias decisões e gestão de risco."
+    )
+
+    st.markdown("### 📘 Tutorial Inicial: Como Estruturar a Execução Antes da Abertura")
+    st.caption("Exemplo prático de leitura e planejamento educacional para o pregão seguinte (D+1).")
+
+    col_p1, col_p2, col_p3 = st.columns(3)
+
+    with col_p1:
+        st.markdown("#### 1. Pré-Pregão e Referência")
+        st.write(
+            "Antes da abertura do mercado, revise os dados do estudo do dia anterior: "
+            "**direção**, **preço de referência/fechamento**, **probabilidade histórica** e **contexto**."
+        )
+        st.write(
+            "Confirme se o tamanho do lote cabe no seu capital e na sua tolerância a oscilações."
+        )
+
+    with col_p2:
+        st.markdown("#### 2. Posicionamento e Alvo")
+        st.write(
+            "Em um exemplo didático de **compra**, o aluno define previamente sua referência de entrada "
+            "e o **alvo projetado (D+1)** com base no estudo, evitando decisões impulsivas nos primeiros minutos."
+        )
+        st.write(
+            "Sempre verifique liquidez, spread e regras da sua corretora antes de enviar qualquer ordem."
+        )
+
+    with col_p3:
+        st.markdown("#### 3. Gestão de Risco e Revisão")
+        st.write(
+            "Frequência histórica favorável não elimina a possibilidade de perda em operações isoladas. "
+            "Defina limites claros de risco e registre seus próprios resultados para evoluir."
+        )
+        st.write(
+            "Use este espaço como base de estudo — novos módulos e guias serão adicionados aqui aos poucos."
+        )
+
+    st.divider()
+    st.info("📌 **Próximos conteúdos da Aba VIP:** em breve novos materiais educacionais serão adicionados nesta seção.")
+
+
+def renderizar_track_record():
     df = carregar_dados("Operacoes").dropna(subset=["Ativo"])
 
     if df.empty:
@@ -298,10 +272,7 @@ def painel_principal():
     c1.metric("Operações Auditadas", f"{total_ops}")
     c2.metric("Taxa de Acerto", f"{taxa_acerto:.1f}%", f"{gains} Gains")
     c3.metric("Retorno Médio / Trade", f"{retorno_medio_pct:+.2f}%")
-    c4.metric(
-        f"Resultado ({lote_simulado} ações)",
-        f"R$ {lucro_simulado_total:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-    )
+    c4.metric(f"Resultado ({lote_simulado} ações)", formatar_brl(lucro_simulado_total))
 
     st.divider()
 
@@ -347,9 +318,7 @@ def painel_principal():
         ]
     ].copy()
     tabela_exibicao["Var_Decimal"] = tabela_exibicao["Var_Decimal"].map(lambda x: f"{x*100:+.2f}%")
-    tabela_exibicao["Resultado_Simulado"] = tabela_exibicao["Resultado_Simulado"].map(
-        lambda x: f"R$ {x:,.2f}"
-    )
+    tabela_exibicao["Resultado_Simulado"] = tabela_exibicao["Resultado_Simulado"].map(formatar_brl)
     tabela_exibicao.columns = [
         "Data",
         "Hora",
@@ -362,6 +331,120 @@ def painel_principal():
         "Status",
     ]
     st.dataframe(tabela_exibicao, use_container_width=True, hide_index=True)
+
+
+def tela_publica():
+    st.markdown("## 📊 GNT — Inteligência Estatística B3")
+    st.caption("Estudos quantitativos diários de fechamento para abertura (D+1)")
+
+    st.subheader("🎯 Sinal Destaque do Dia (Amostra Gratuita)")
+    renderizar_card_sinal(desbloqueado=False)
+
+    col_cadastro, col_login = st.columns(2, gap="large")
+
+    with col_cadastro:
+        st.markdown("### 🔓 Desbloquear Ativo do Dia")
+        st.caption("Preencha seus dados para liberar o acesso gratuito pelo Telegram.")
+
+        nome = st.text_input("Seu nome", placeholder="Ex.: João Silva")
+        email_lead = st.text_input("Seu melhor e-mail", placeholder="joao@email.com")
+        whatsapp = st.text_input("WhatsApp com DDD", placeholder="(11) 99999-9999")
+
+        if nome.strip() and email_lead.strip() and whatsapp.strip():
+            mensagem = (
+                f"Olá! Quero desbloquear o Sinal do Dia no painel GNT.\n\n"
+                f"• Nome: {nome.strip()}\n"
+                f"• E-mail: {email_lead.strip()}\n"
+                f"• WhatsApp: {whatsapp.strip()}"
+            )
+            texto_codificado = urllib.parse.quote(mensagem)
+            link_telegram = f"https://t.me/{TELEGRAM_USER}?text={texto_codificado}"
+
+            st.link_button(
+                "📲 Solicitar Acesso no Telegram",
+                url=link_telegram,
+                type="primary",
+                use_container_width=True,
+            )
+        else:
+            st.button(
+                "📲 Preencha os 3 campos acima para liberar o botão",
+                disabled=True,
+                use_container_width=True,
+            )
+
+    with col_login:
+        st.markdown("### 🔐 Já tenho cadastro")
+        st.caption("Entre com seu e-mail e senha liberados para ver o ativo e o painel.")
+
+        with st.form("form_login"):
+            email = st.text_input("E-mail cadastrado").strip().lower()
+            senha = st.text_input("Senha", type="password").strip()
+            entrar = st.form_submit_button("Entrar e Desbloquear", use_container_width=True)
+
+            if entrar:
+                try:
+                    df_users = carregar_dados("Assinantes")
+                    df_users["Email"] = df_users["Email"].astype(str).str.strip().str.lower()
+                    df_users["Senha"] = df_users["Senha"].astype(str).str.strip()
+                    df_users["Status"] = df_users["Status"].astype(str).str.strip().str.upper()
+
+                    usuario = df_users[
+                        (df_users["Email"] == email)
+                        & (df_users["Senha"] == senha)
+                        & (df_users["Status"] == "ATIVO")
+                    ]
+
+                    if not usuario.empty:
+                        plano_val = "VIP"
+                        if "Plano" in df_users.columns:
+                            raw_plano = str(usuario.iloc[0].get("Plano", "VIP")).strip().upper()
+                            if raw_plano in ["FREE", "VIP"]:
+                                plano_val = raw_plano
+
+                        st.session_state["autenticado"] = True
+                        st.session_state["usuario_email"] = email
+                        st.session_state["usuario_plano"] = plano_val
+                        st.rerun()
+                    else:
+                        st.error("E-mail/senha inválidos ou acesso ainda não ativado.")
+                except Exception as e:
+                    st.error(f"Erro ao validar acesso: {e}")
+
+
+def painel_principal():
+    email_logado = st.session_state.get("usuario_email", "")
+    plano_logado = st.session_state.get("usuario_plano", "VIP")
+
+    col_topo1, col_topo2 = st.columns([8, 1])
+    with col_topo1:
+        st.title("📊 GNT — Track Record & Inteligência B3")
+        st.caption(f"Logado como: {email_logado} • Plano: {plano_logado} • Atualização automática")
+    with col_topo2:
+        if st.button("Sair"):
+            st.session_state["autenticado"] = False
+            st.session_state["usuario_plano"] = "VIP"
+            st.rerun()
+
+    if plano_logado == "VIP":
+        aba_sinal, aba_vip, aba_track = st.tabs(
+            ["🎯 Sinal do Dia", "🎓 VIP (Educacional)", "📈 Track Record"]
+        )
+
+        with aba_sinal:
+            st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
+            renderizar_card_sinal(desbloqueado=True)
+            renderizar_banner_vip(email_logado)
+
+        with aba_vip:
+            renderizar_aba_vip()
+
+        with aba_track:
+            renderizar_track_record()
+    else:
+        st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
+        renderizar_card_sinal(desbloqueado=True)
+        renderizar_banner_vip(email_logado)
 
 
 if "autenticado" not in st.session_state:

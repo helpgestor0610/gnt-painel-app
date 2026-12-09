@@ -204,6 +204,12 @@ def renderizar_aba_vip():
 
 
 def renderizar_track_record():
+    st.subheader("📈 Track Record — Operações Executadas AO VIVO")
+    st.info(
+        "🔴 **Operações feitas AO VIVO:** os registros abaixo refletem operações acompanhadas/executadas ao vivo. "
+        "Além das operações exibidas neste histórico, os **assinantes VIP** recebem a **lista completa de ativos** do radar."
+    )
+
     df = carregar_dados("Operacoes").dropna(subset=["Ativo"])
 
     if df.empty:
@@ -269,7 +275,7 @@ def renderizar_track_record():
     lucro_simulado_total = df_filtrado["Resultado_Simulado"].sum()
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Operações Auditadas", f"{total_ops}")
+    c1.metric("Operações Auditadas (AO VIVO)", f"{total_ops}")
     c2.metric("Taxa de Acerto", f"{taxa_acerto:.1f}%", f"{gains} Gains")
     c3.metric("Retorno Médio / Trade", f"{retorno_medio_pct:+.2f}%")
     c4.metric(f"Resultado ({lote_simulado} ações)", formatar_brl(lucro_simulado_total))
@@ -303,7 +309,7 @@ def renderizar_track_record():
         st.plotly_chart(fig_pizza, use_container_width=True)
 
     # Tabela Detalhada
-    st.subheader("Histórico Detalhado de Operações")
+    st.subheader("Histórico Detalhado de Operações (AO VIVO)")
     tabela_exibicao = df_filtrado[
         [
             "Data",
@@ -445,6 +451,8 @@ def painel_principal():
         st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
         renderizar_card_sinal(desbloqueado=True)
         renderizar_banner_vip(email_logado)
+        st.divider()
+        renderizar_track_record()
 
 
 if "autenticado" not in st.session_state:

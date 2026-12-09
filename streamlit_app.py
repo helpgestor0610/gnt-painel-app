@@ -1,100 +1,247 @@
-import streamlit as st
+import urllib.parse
 import pandas as pd
 import plotly.express as px
+import streamlit as st
 
 st.set_page_config(
     page_title="GNT — Track Record & Inteligência B3",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
 )
 
 # Lê o ID da planilha guardado nos Secrets do Streamlit
 SHEET_ID = st.secrets["SHEET_ID"]
+TELEGRAM_USER = "palpitesuporte"
+
 
 @st.cache_data(ttl=60)  # Atualiza os dados a cada 60 segundos
 def carregar_dados(aba: str) -> pd.DataFrame:
     url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&sheet={aba}"
     return pd.read_csv(url)
 
-def tela_login():
-    st.markdown("## 📊 GNT — Área do Assinante")
-    st.caption("Acesso restrito ao Track Record Auditado e Estatísticas B3")
-    
-    with st.form("form_login"):
-        email = st.text_input("E-mail cadastrado").strip().lower()
-        senha = st.text_input("Senha", type="password").strip()
-        entrar = st.form_submit_button("Entrar no Painel")
-        
-        if entrar:
-            try:
-                df_users = carregar_dados("Assinantes")
-                df_users["Email"] = df_users["Email"].astype(str).str.strip().str.lower()
-                df_users["Senha"] = df_users["Senha"].astype(str).str.strip()
-                df_users["Status"] = df_users["Status"].astype(str).str.strip().str.upper()
-                
-                usuario = df_users[
-                    (df_users["Email"] == email) &
-                    (df_users["Senha"] == senha) &
-                    (df_users["Status"] == "ATIVO")
-                ]
-                
-                if not usuario.empty:
-                    st.session_state["autenticado"] = True
-                    st.session_state["usuario_email"] = email
-                    st.rerun()
-                else:
-                    st.error("E-mail/senha inválidos ou assinatura inativa.")
-            except Exception as e:
-                st.error(f"Erro ao validar acesso: {e}")
+
+def renderizar_card_sinal(desbloqueado: bool = False):
+    try:
+        df_sinal = carregar_dados("Sinal_Do_Dia").dropna(subset=["Ticker"])
+    except Exception:
+        st.warning("Não foi possível carregar o Sinal do Dia no momento.")
+        return
+
+    if df_sinal.empty:
+        st.info("Nenhum sinal destaque cadastrado para hoje ainda.")
+        return
+
+    sinal = df_sinal.iloc[-1]  # Pega a última linha preenchida
+
+    data_sinal = str(sinal.get("Data", "")).strip()
+    direcao = str(sinal.get("Direcao", "")).strip()
+    var_hoje = str(sinal.get("Variacao_Hoje", "")).strip()
+    prob = str(sinal.get("Probabilidade", "")).strip()
+    acertos = str(sinal.get("Acertos_Total", "")).strip()
+    contexto = str(sinal.get("Contexto_IA", "")).strip()
+
+    if desbloqueado:
+        ticker_exibido = str(sinal.get("Ticker", "")).strip()
+        fechamento_exibido = f"R$ {sinal.get('Fechamento', '')}"
+        alvo_exibido = f"R$ {sinal.get('Alvo_D1', '')}"
+        badge_status = "🔓 DESBLOQUEADO"
+        cor_borda = "#00C853"
+        estilo_blur = ""
+    else:
+        # Não envia os dados reais para o HTML antes do login
+        ticker_exibido = "XXXX3"
+        fechamento_exibido = "R$ XX,XX"
+        alvo_exibido = "R$ XX,XX"
+        badge_status = "🔒 ATIVO OCULTO"
+        cor_borda = "#FFA000"
+        estilo_blur = "filter: blur(6px); user-select: none; -webkit-user-select: none;"
+
+    cor_direcao = "#00C853" if direcao.lower() == "compra" else "#FF5252"
+
+    st.markdown(
+        f"""
+        <div style="
+            border: 1px solid {cor_borda};
+            border-radius: 12px;
+            padding: 20px;
+            background-color: rgba(255, 255, 255, 0.03);
+            margin-bottom: 16px;
+        ">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <span style="font-size: 0.9rem; opacity: 0.8;">📅 Pregão: <b>{data_sinal}</b></span>
+                <span style="background-color: {cor_borda}22; color: {cor_borda}; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;">
+                    {badge_status}
+                </span>
+            </div>
+            <div style="margin-top: 12px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;">
+                <span style="font-size: 2rem; font-weight: 800; letter-spacing: 1px; {estilo_blur}">
+                    {ticker_exibido}
+                </span>
+                <span style="background-color: {cor_direcao}22; color: {cor_direcao}; padding: 4px 12px; border-radius: 6px; font-weight: 700; font-size: 0.95rem;">
+                    {direcao.upper()}
+                </span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px;">
+                <div>
+                    <div style="font-size: 0.8rem; opacity: 0.7;">Taxa Histórica</div>
+                    <div style="font-size: 1.2rem; font-weight: 700; color: #00C853;">{prob} <span style="font-size: 0.85rem; opacity: 0.8;">({acertos})</span></div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; opacity: 0.7;">Variação Hoje</div>
+                    <div style="font-size: 1.2rem; font-weight: 700;">{var_hoje}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; opacity: 0.7;">Fechamento</div>
+                    <div style="font-size: 1.2rem; font-weight: 700; {estilo_blur}">{fechamento_exibido}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; opacity: 0.7;">Alvo Projetado (D+1)</div>
+                    <div style="font-size: 1.2rem; font-weight: 700; color: #29B6F6; {estilo_blur}">{alvo_exibido}</div>
+                </div>
+            </div>
+            <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 0.92rem;">
+                <b>🧠 Contexto IA:</b> {contexto}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def tela_publica():
+    st.markdown("## 📊 GNT — Inteligência Estatística B3")
+    st.caption("Estudos quantitativos diários de fechamento para abertura (D+1)")
+
+    st.subheader("🎯 Sinal Destaque do Dia (Amostra Gratuita)")
+    renderizar_card_sinal(desbloqueado=False)
+
+    col_cadastro, col_login = st.columns(2, gap="large")
+
+    with col_cadastro:
+        st.markdown("### 🔓 Desbloquear Ativo do Dia")
+        st.caption("Preencha seus dados para liberar o acesso gratuito pelo Telegram.")
+
+        nome = st.text_input("Seu nome", placeholder="Ex.: João Silva")
+        email_lead = st.text_input("Seu melhor e-mail", placeholder="joao@email.com")
+        whatsapp = st.text_input("WhatsApp com DDD", placeholder="(11) 99999-9999")
+
+        if nome.strip() and email_lead.strip() and whatsapp.strip():
+            mensagem = (
+                f"Olá! Quero desbloquear o Sinal do Dia no painel GNT.\n\n"
+                f"• Nome: {nome.strip()}\n"
+                f"• E-mail: {email_lead.strip()}\n"
+                f"• WhatsApp: {whatsapp.strip()}"
+            )
+            texto_codificado = urllib.parse.quote(mensagem)
+            link_telegram = f"https://t.me/{TELEGRAM_USER}?text={texto_codificado}"
+
+            st.link_button(
+                "📲 Solicitar Acesso no Telegram",
+                url=link_telegram,
+                type="primary",
+                use_container_width=True,
+            )
+        else:
+            st.button(
+                "📲 Preencha os 3 campos acima para liberar o botão",
+                disabled=True,
+                use_container_width=True,
+            )
+
+    with col_login:
+        st.markdown("### 🔐 Já tenho cadastro")
+        st.caption("Entre com seu e-mail e senha liberados para ver o ativo e o painel.")
+
+        with st.form("form_login"):
+            email = st.text_input("E-mail cadastrado").strip().lower()
+            senha = st.text_input("Senha", type="password").strip()
+            entrar = st.form_submit_button("Entrar e Desbloquear", use_container_width=True)
+
+            if entrar:
+                try:
+                    df_users = carregar_dados("Assinantes")
+                    df_users["Email"] = df_users["Email"].astype(str).str.strip().str.lower()
+                    df_users["Senha"] = df_users["Senha"].astype(str).str.strip()
+                    df_users["Status"] = df_users["Status"].astype(str).str.strip().str.upper()
+
+                    usuario = df_users[
+                        (df_users["Email"] == email)
+                        & (df_users["Senha"] == senha)
+                        & (df_users["Status"] == "ATIVO")
+                    ]
+
+                    if not usuario.empty:
+                        st.session_state["autenticado"] = True
+                        st.session_state["usuario_email"] = email
+                        st.rerun()
+                    else:
+                        st.error("E-mail/senha inválidos ou acesso ainda não ativado.")
+                except Exception as e:
+                    st.error(f"Erro ao validar acesso: {e}")
+
 
 def painel_principal():
     col_topo1, col_topo2 = st.columns([8, 1])
     with col_topo1:
-        st.title("📊 GNT — Track Record & Performance B3")
+        st.title("📊 GNT — Track Record & Inteligência B3")
         st.caption(f"Logado como: {st.session_state.get('usuario_email', '')} • Atualização automática")
     with col_topo2:
         if st.button("Sair"):
             st.session_state["autenticado"] = False
             st.rerun()
 
+    st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
+    renderizar_card_sinal(desbloqueado=True)
+
+    st.divider()
+
     df = carregar_dados("Operacoes").dropna(subset=["Ativo"])
-    
+
     if df.empty:
         st.info("Nenhuma operação registrada na planilha ainda.")
         return
 
     # Limpeza numérica (trata vírgula decimal do formato brasileiro)
     for col in ["Qtd", "Preco_entrada", "Preco_saida"]:
-        df[col] = df[col].astype(str).str.replace("R$", "", regex=False).str.replace(".", "", regex=False).str.replace(",", ".", regex=False).str.strip()
+        df[col] = (
+            df[col]
+            .astype(str)
+            .str.replace("R$", "", regex=False)
+            .str.replace(".", "", regex=False)
+            .str.replace(",", ".", regex=False)
+            .str.strip()
+        )
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
     df["Var_Decimal"] = df.apply(
-        lambda r: (r["Preco_entrada"] - r["Preco_saida"]) / r["Preco_Entrada"]
+        lambda r: (r["Preco_entrada"] - r["Preco_saida"]) / r["Preco_entrada"]
         if str(r["Direcao"]).strip().lower() == "venda"
         else (r["Preco_saida"] - r["Preco_entrada"]) / r["Preco_entrada"],
-        axis=1
+        axis=1,
     )
     df["Resultado_R$"] = df.apply(
         lambda r: (r["Preco_entrada"] - r["Preco_saida"]) * r["Qtd"]
         if str(r["Direcao"]).strip().lower() == "venda"
         else (r["Preco_saida"] - r["Preco_entrada"]) * r["Qtd"],
-        axis=1
+        axis=1,
     )
-    df["Resultado_Tipo"] = df["Resultado_R$"].apply(lambda x: "Gain" if x > 0 else ("Loss" if x < 0 else "Zero"))
+    df["Resultado_Tipo"] = df["Resultado_R$"].apply(
+        lambda x: "Gain" if x > 0 else ("Loss" if x < 0 else "Zero")
+    )
 
     # Filtros laterais interativos
     st.sidebar.header("Filtros & Simulador")
     direcao_filtro = st.sidebar.multiselect(
         "Direção da Operação",
         options=["Compra", "Venda"],
-        default=["Compra", "Venda"]
+        default=["Compra", "Venda"],
     )
     lote_simulado = st.sidebar.number_input(
         "Simular Lote (nº de ações)",
         min_value=100,
         max_value=10000,
         value=100,
-        step=100
+        step=100,
     )
 
     df_filtrado = df[df["Direcao"].isin(direcao_filtro)].copy()
@@ -102,7 +249,7 @@ def painel_principal():
         lambda r: (r["Preco_entrada"] - r["Preco_saida"]) * lote_simulado
         if str(r["Direcao"]).strip().lower() == "venda"
         else (r["Preco_saida"] - r["Preco_entrada"]) * lote_simulado,
-        axis=1
+        axis=1,
     )
 
     # KPIs Principais
@@ -116,7 +263,10 @@ def painel_principal():
     c1.metric("Operações Auditadas", f"{total_ops}")
     c2.metric("Taxa de Acerto", f"{taxa_acerto:.1f}%", f"{gains} Gains")
     c3.metric("Retorno Médio / Trade", f"{retorno_medio_pct:+.2f}%")
-    c4.metric(f"Resultado ({lote_simulado} ações)", f"R$ {lucro_simulado_total:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."))
+    c4.metric(
+        f"Resultado ({lote_simulado} ações)",
+        f"R$ {lucro_simulado_total:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+    )
 
     st.divider()
 
@@ -131,7 +281,7 @@ def painel_principal():
             x="Trade_Num",
             y="Acumulado_R$",
             markers=True,
-            labels={"Trade_Num": "Operação #", "Acumulado_R$": "Acumulado (R$)"}
+            labels={"Trade_Num": "Operação #", "Acumulado_R$": "Acumulado (R$)"},
         )
         st.plotly_chart(fig_curva, use_container_width=True)
 
@@ -142,17 +292,42 @@ def painel_principal():
             names="Resultado_Tipo",
             hole=0.55,
             color="Resultado_Tipo",
-            color_discrete_map={"Gain": "#00C853", "Loss": "#FF5252", "Zero": "#9E9E9E"}
+            color_discrete_map={"Gain": "#00C853", "Loss": "#FF5252", "Zero": "#9E9E9E"},
         )
         st.plotly_chart(fig_pizza, use_container_width=True)
 
     # Tabela Detalhada
     st.subheader("Histórico Detalhado de Operações")
-    tabela_exibicao = df_filtrado[["Data", "Hora", "Ativo", "Direcao", "Preco_entrada", "Preco_saida", "Var_Decimal", "Resultado_Simulado", "Resultado_Tipo"]].copy()
+    tabela_exibicao = df_filtrado[
+        [
+            "Data",
+            "Hora",
+            "Ativo",
+            "Direcao",
+            "Preco_entrada",
+            "Preco_saida",
+            "Var_Decimal",
+            "Resultado_Simulado",
+            "Resultado_Tipo",
+        ]
+    ].copy()
     tabela_exibicao["Var_Decimal"] = tabela_exibicao["Var_Decimal"].map(lambda x: f"{x*100:+.2f}%")
-    tabela_exibicao["Resultado_Simulado"] = tabela_exibicao["Resultado_Simulado"].map(lambda x: f"R$ {x:,.2f}")
-    tabela_exibicao.columns = ["Data", "Hora", "Ativo", "Direção", "Entrada", "Saída", "Variação %", f"Resultado ({lote_simulado} un.)", "Status"]
+    tabela_exibicao["Resultado_Simulado"] = tabela_exibicao["Resultado_Simulado"].map(
+        lambda x: f"R$ {x:,.2f}"
+    )
+    tabela_exibicao.columns = [
+        "Data",
+        "Hora",
+        "Ativo",
+        "Direção",
+        "Entrada",
+        "Saída",
+        "Variação %",
+        f"Resultado ({lote_simulado} un.)",
+        "Status",
+    ]
     st.dataframe(tabela_exibicao, use_container_width=True, hide_index=True)
+
 
 if "autenticado" not in st.session_state:
     st.session_state["autenticado"] = False
@@ -160,4 +335,4 @@ if "autenticado" not in st.session_state:
 if st.session_state["autenticado"]:
     painel_principal()
 else:
-    tela_login()
+    tela_publica()

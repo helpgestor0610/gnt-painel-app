@@ -153,7 +153,63 @@ def renderizar_banner_vip(usuario_email: str):
     )
 
 
-def renderizar_aba_vip():
+def renderizar_inicie_jornada(usuario_email: str = "", mostrar_mentoria: bool = True):
+    st.markdown("### 🧭 Inicie sua jornada — Como os sinais da GNT funcionam")
+    st.caption(
+        "Entenda o processo diário de leitura de mercado, definição de alvo e dimensionamento por lote."
+    )
+
+    c_etapa1, c_etapa2 = st.columns(2, gap="large")
+
+    with c_etapa1:
+        st.markdown("#### 1. Varredura e filtro diário")
+        st.write(
+            "Todos os dias, a GNT acompanha os preços, fechamentos e variações dos ativos na Bolsa, "
+            "avaliando se houve algum catalisador/motivo forte por trás do movimento ou uma oscilação "
+            "dentro da dinâmica habitual do mercado."
+        )
+        st.write(
+            "A partir dessa leitura, o sistema destaca os ativos que aderem aos critérios definidos, "
+            "organizando preço de fechamento de referência, tamanho da variação e sugestão de alvo para "
+            "o próximo pregão."
+        )
+
+    with c_etapa2:
+        st.markdown("#### 2. Exemplo prático e tamanho do lote")
+        st.write(
+            "Imagine um estudo ilustrativo com **Banco do Brasil (BBAS3)**: "
+            "**Fechamento anterior em R$ 25,00** → **Alvo projetado para o pregão seguinte em R$ 26,00**."
+        )
+        st.write(
+            "Caso o preço atinja o alvo, a diferença bruta por unidade é de **R$ 1,00**. "
+            "Você ajusta o tamanho do lote conforme o seu capital e a sua gestão de risco:"
+        )
+        st.markdown(
+            """
+            * **100 unidades:** R$ 1,00 × 100 = **R$ 100,00**
+            * **500 unidades:** R$ 1,00 × 500 = **R$ 500,00**
+            """
+        )
+        st.caption(
+            "Sempre dimensione sua posição de acordo com a gestão do seu capital e seu perfil de risco."
+        )
+
+    if mostrar_mentoria:
+        identificacao = f" ({usuario_email})" if usuario_email else ""
+        msg_mentoria = (
+            f"Olá! Vi a seção 'Inicie sua jornada' no painel GNT{identificacao} "
+            f"e gostaria de saber mais sobre a mentoria."
+        )
+        link_mentoria = f"https://t.me/{TELEGRAM_USER}?text={urllib.parse.quote(msg_mentoria)}"
+
+        st.link_button(
+            "🎓 Conheça e aplique para a Mentoria",
+            url=link_mentoria,
+            use_container_width=True,
+        )
+
+
+def renderizar_aba_vip(usuario_email: str):
     st.subheader("🎓 Área VIP — Conteúdos & Metodologia")
 
     st.warning(
@@ -200,7 +256,7 @@ def renderizar_aba_vip():
         )
 
     st.divider()
-    st.info("📌 **Próximos conteúdos da Aba VIP:** em breve novos materiais educacionais serão adicionados nesta seção.")
+    renderizar_inicie_jornada(usuario_email=usuario_email, mostrar_mentoria=True)
 
 
 def renderizar_track_record():
@@ -417,6 +473,9 @@ def tela_publica():
                 except Exception as e:
                     st.error(f"Erro ao validar acesso: {e}")
 
+    st.divider()
+    renderizar_inicie_jornada(usuario_email="", mostrar_mentoria=False)
+
 
 def painel_principal():
     email_logado = st.session_state.get("usuario_email", "")
@@ -441,9 +500,11 @@ def painel_principal():
             st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
             renderizar_card_sinal(desbloqueado=True)
             renderizar_banner_vip(email_logado)
+            st.divider()
+            renderizar_inicie_jornada(usuario_email=email_logado, mostrar_mentoria=True)
 
         with aba_vip:
-            renderizar_aba_vip()
+            renderizar_aba_vip(usuario_email=email_logado)
 
         with aba_track:
             renderizar_track_record()
@@ -451,6 +512,8 @@ def painel_principal():
         st.subheader("🎯 Sinal Destaque do Dia (Desbloqueado)")
         renderizar_card_sinal(desbloqueado=True)
         renderizar_banner_vip(email_logado)
+        st.divider()
+        renderizar_inicie_jornada(usuario_email=email_logado, mostrar_mentoria=True)
         st.divider()
         renderizar_track_record()
 
